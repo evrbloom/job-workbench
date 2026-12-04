@@ -67,6 +67,7 @@ python -I -B scripts/offline_flow_demo.py
 | `backend/` `pytest` 套件 | `cd backend && pytest -q` | `pytest 8.4.2` / Python `3.13.7` | 2026-12-04 | `0` | `29 passed`（与根目录收集完全一致） |
 | 离线业务演示 | `python -I -B scripts/offline_demo.py` | Python `3.13.7` + 隔离 SQLite | 2026-12-04 | `0` | `15 PASS / 0 FAIL / 0 SKIP` |
 | 独立 Flow 演示 | `python -I -B scripts/offline_flow_demo.py` | Python `3.13.7` + 隔离 SQLite | 2026-12-04 | `0` | `32 PASS / 0 FAIL / 0 ERROR / 0 SKIP` |
+| 远端 `Offline CI` | [ci.yml](../.github/workflows/ci.yml) 全量步骤 | `ubuntu-latest` / Python `3.13` | 2026-12-04 | `0` | 远端 GitHub Actions `Offline CI`（`ci.yml`，`ubuntu-latest` / Python 3.13）已实跑通过（见 https://github.com/evrbloom/job-workbench/actions/workflows/ci.yml ） |
 
 ### 已知依赖警告原文留证
 
@@ -86,5 +87,4 @@ python -I -B scripts/offline_flow_demo.py
 1. **浏览器前端渲染**：[backend/app/static/dashboard.html](../backend/app/static/dashboard.html) 仅确认随静态路由打包存在，未在真实浏览器中执行 DOM/交互验证。
 2. **Chrome MV3 扩展与真实招聘站联调**：真实页面采集、扩展侧 Service Worker 唤醒恢复与站点风控联调属于私有工程范围。
 3. **外部网络服务与多进程并发**：本仓库不提供外部 `uvicorn` 监听启动入口，未对多线程/多进程高并发 SQLite 锁竞争进行压测。
-4. **远端 GitHub Actions 首跑**：[.github/workflows/ci.yml](../.github/workflows/ci.yml) 已按 `ubuntu-latest` + Python `3.13` 编写并与本地命令对齐，但尚未推送至 GitHub 远端触发实际运行。
-5. **独立 wheel 构建安装**：`backend/pyproject.toml` 未声明静态资源与配置目录的打包规则，请始终基于完整源码目录运行。
+4. **独立 wheel 构建安装**：`backend/pyproject.toml` 未声明静态资源与配置目录的打包规则，请始终基于完整源码目录运行。

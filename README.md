@@ -4,6 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
+[![CI](https://github.com/evrbloom/job-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/evrbloom/job-workbench/actions/workflows/ci.yml)
 
 ---
 
@@ -379,11 +380,11 @@ rm -rf .offline-runs
 | `python -I -B scripts/offline_demo.py` | `15 PASS / 0 FAIL / 0 SKIP`（含 48 行筛选矩阵） | 边界/配置/迁移（8 项）+ 三步变更快照、Dashboard/CSV 18 列同库核对、48 行筛选、规则异常防损、局部损坏与 CSV 转义（7 项） | [test_s1_synthetic.py](tests/test_s1_synthetic.py)、[test_s2_synthetic.py](tests/test_s2_synthetic.py) |
 | `python -I -B scripts/offline_flow_demo.py` | `32 PASS / 0 FAIL / 0 ERROR / 0 SKIP` | Flow 幂等/过期 epoch/attempt/无证据拒绝与 capture 推进（8 项）+ 配置装配拒绝（21 项）+ 投影契约（1 项）+ 混合作用域查询（2 项） | [worker_flow_cases.py](tests/worker_flow_cases.py) |
 
-- **当前已验证范围**：完整真实 FastAPI 路由、SQLAlchemy ORM、27 步 SQLite schema 迁移、规则引擎、CSV 导出与 Flow 状态机在隔离临时 SQLite 库中的进程内执行（详见 [docs/verification.md](docs/verification.md)）。
+- **当前已验证范围**：完整真实 FastAPI 路由、SQLAlchemy ORM、27 步 SQLite schema 迁移、规则引擎、CSV 导出与 Flow 状态机在隔离临时 SQLite 库中的进程内执行；远端 GitHub Actions `Offline CI`（[ci.yml](.github/workflows/ci.yml)，`ubuntu-latest` / Python 3.13）已实跑通过（见 https://github.com/evrbloom/job-workbench/actions/workflows/ci.yml ；详见 [docs/verification.md](docs/verification.md)）。
 - **尚未覆盖 / 未纳入边界**：
   - 浏览器真实渲染 [backend/app/static/dashboard.html](backend/app/static/dashboard.html) 的交互界面；
   - 私有 Chrome MV3 扩展与真实招聘站点的在线采集、风控响应及长生命周期联调；
-  - 外部 `uvicorn` 监听服务部署及远端 GitHub Actions 首次触发结果；
+  - 外部 `uvicorn` 监听服务部署；
   - `starlette==1.6.0` 与 `httpx==0.28.1` 组合在 `TestClient` 导入时触发的 `StarletteDeprecationWarning`（已在 `docs/verification.md` 原样留证，不全局屏蔽）。
 
 ---
