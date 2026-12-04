@@ -1,0 +1,141 @@
+# Generic offline example. Protocol strategies remain available for inspection;
+# automation is disabled and the process boundary forbids real networking.
+[templates.scope.demo]
+primary_city = "hangzhou"
+remote_key = "remote"
+remote_label = "远程"
+remote_terms = ["remote", "远程"]
+automation_remote_terms = ["remote", "远程"]
+excluded_employment_flags = ["outsourcing", "staffing_agency", "outsourcing_suspect"]
+[templates.scope.demo.cities.hangzhou]
+label = "杭州"
+aliases = ["杭州"]
+
+[templates.flow.boss]
+automation_enabled = false
+listing_mode = "scroll"
+jd_strategy = "detail_queue"
+split_mode = "url"
+split_scope = "all"
+
+[templates.flow.job51]
+automation_enabled = false
+listing_mode = "next_page"
+jd_strategy = "in_list"
+split_mode = "url"
+split_scope = "all"
+
+[templates.flow.liepin]
+automation_enabled = false
+listing_mode = "next_page"
+jd_strategy = "detail_queue"
+split_mode = "filter_click"
+split_scope = "all"
+
+[templates.flow.disabled]
+automation_enabled = false
+listing_mode = "next_page"
+jd_strategy = "disabled"
+split_mode = "manual"
+split_scope = "all"
+
+[templates.pace.defaults]
+listing_clean_minutes = 15
+listing_clean_pages = 10
+listing_risk_memory_hours = 72
+listing_verification_backoff_multiplier = 2
+listing_rate_limit_backoff_multiplier = 3
+list_rerun_min_hours = 2
+list_rerun_max_per_day = 1
+
+[templates.pace.boss]
+extends = "defaults"
+listing_daily_batch_cap = 10
+listing_interval_start_seconds = 60
+listing_interval_min_seconds = 60
+listing_interval_step_seconds = 0
+term_switch_seconds = 120
+max_navigations_per_10min = 1
+action_min_interval_seconds = 60
+action_max_per_minute = 1
+action_max_per_hour = 10
+
+[templates.pace.job51]
+extends = "defaults"
+listing_daily_batch_cap = 0
+listing_interval_start_seconds = 60
+listing_interval_min_seconds = 60
+listing_interval_step_seconds = 0
+term_switch_seconds = 120
+max_navigations_per_10min = 1
+action_min_interval_seconds = 60
+action_max_per_minute = 1
+action_max_per_hour = 10
+
+[templates.pace.liepin]
+extends = "defaults"
+listing_daily_batch_cap = 0
+listing_interval_start_seconds = 60
+listing_interval_min_seconds = 60
+listing_interval_step_seconds = 0
+term_switch_seconds = 120
+max_navigations_per_10min = 1
+action_min_interval_seconds = 60
+action_max_per_minute = 1
+action_max_per_hour = 10
+
+[templates.pace.zhaopin]
+extends = "defaults"
+listing_daily_batch_cap = 0
+listing_interval_start_seconds = 60
+listing_interval_min_seconds = 60
+listing_interval_step_seconds = 0
+term_switch_seconds = 120
+max_navigations_per_10min = 1
+action_min_interval_seconds = 60
+action_max_per_minute = 1
+action_max_per_hour = 10
+
+[templates.jd.boss]
+detail_rate_policy = "fixed_stages"
+detail_queue_eligible_only = true
+detail_queue_include_unrelated = false
+detail_queue_skip_excluded = true
+detail_queue_priorities = ["p0", "p1"]
+detail_queue_cross_midnight = false
+detail_hourly_cap = 10
+detail_daily_stages = [10]
+detail_total_daily_cap = 10
+detail_min_interval_seconds = 120
+detail_failure_cooldown_hours = 24
+jd_refresh_days = 30
+[templates.jd.default]
+detail_rate_policy = "none"
+detail_queue_eligible_only = true
+detail_queue_include_unrelated = false
+detail_queue_skip_excluded = true
+detail_queue_priorities = ["p0"]
+detail_queue_cross_midnight = false
+jd_refresh_days = 30
+[templates.jd.liepin]
+detail_rate_policy = "adaptive"
+detail_queue_eligible_only = true
+detail_queue_include_unrelated = false
+detail_queue_skip_excluded = true
+detail_queue_priorities = ["p0"]
+detail_queue_cross_midnight = false
+jd_refresh_days = 30
+jd_rate_start = 10
+jd_rate_step = 1
+jd_rate_floor = 1
+jd_rate_clean_hours = 2
+jd_rate_default_max = 10
+[templates.lifecycle.default]
+daily_settlement_min_coverage = 0.9
+absence_lifecycle_enabled = false
+active_window_days = 0
+stale_window_min_flow_days = 0
+[templates.risk.default]
+login_expired_window_minutes = 10
+brake_on_verification = true
+brake_requires_confirmation = true

@@ -1,0 +1,17 @@
+version = 2
+
+[sources.boss]
+daily_review = false
+min_depth = 0
+step = 1
+[sources.boss.defaults]
+core_depth = 10
+take_ratio = 1.0
+
+[sources.liepin]
+daily_review = false
+min_depth = 0
+step = 1
+[sources.liepin.defaults]
+core_depth = 10
+take_ratio = 1.0

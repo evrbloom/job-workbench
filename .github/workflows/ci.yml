@@ -1,0 +1,48 @@
+name: Offline CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: python -m pip install --no-cache-dir -r requirements-dev.txt
+
+      - name: Ruff lint check
+        run: ruff check --no-cache .
+
+      - name: Ruff format check
+        run: ruff format --check --no-cache .
+
+      - name: Run pytest suite
+        run: pytest -q
+
+      - name: Run offline demo suite
+        run: python -I -B scripts/offline_demo.py
+
+      - name: Run offline flow demo suite
+        run: python -I -B scripts/offline_flow_demo.py
