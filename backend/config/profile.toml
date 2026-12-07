@@ -1,0 +1,8 @@
+version = 2
+direction_order = ["software"]
+[directions.software]
+label = "通用软件示例"
+p0 = ["软件工程师"]
+p1 = ["后端开发"]
+p2 = ["数据库"]
+spare = ["技术文档"]

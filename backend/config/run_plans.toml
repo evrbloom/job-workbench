@@ -1,0 +1,9 @@
+version = 2
+[presets.daily]
+label = "示例日范围"
+priorities = ["p0", "p1"]
+scope = "regular"
+[presets.weekly]
+label = "示例完整范围"
+priorities = ["p0", "p1", "p2", "spare"]
+scope = "full"

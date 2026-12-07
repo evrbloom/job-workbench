@@ -1,0 +1,80 @@
+# New generic demonstration profile, not a representation of any person's fit.
+rule_version = "demo-s1-v1"
+[profile]
+id = "software_demo"
+display_name = "通用软件示例"
+[[profile.directions]]
+id = "software"
+display_name = "软件"
+target_band = "H"
+signal_groups_ref = "software_terms"
+title_reason_code = "demo.title"
+title_reason_message = "标题含示例软件信号"
+jd_reason_code = "demo.jd"
+jd_reason_message = "职责含示例软件信号"
+jd_strong_min_ref = "thresholds.jd_h_strong_min"
+generic_title_patterns = ["工程师", "开发"]
+[[profile.directions]]
+id = "none"
+display_name = "其他"
+target_band = "L"
+[[profile.rules]]
+type = "hard_exclude_title"
+terms_ref = "hard_exclude.title_terms"
+band = "excluded"
+direction = "none"
+reason_code = "demo.title_excluded"
+reason_message = "合成排除标记"
+[[profile.rules]]
+type = "hard_exclude_company"
+flags_ref = "hard_exclude.company_flags"
+band = "excluded"
+direction = "none"
+reason_code = "demo.company_excluded"
+reason_message = "示例公司分类排除"
+[[profile.rules]]
+type = "hard_exclude_location"
+allowed_cities_ref = "location.allowed_cities"
+remote_terms_ref = "location.remote_terms"
+band = "excluded"
+direction = "none"
+reason_code = "demo.location_excluded"
+reason_message = "地点不在示例范围"
+[[profile.rules]]
+type = "title_direction"
+direction = "software"
+[[profile.rules]]
+type = "jd_direction"
+direction = "software"
+[[profile.rules]]
+type = "fallback"
+band = "L"
+direction = "none"
+reason_code = "demo.insufficient"
+reason_message = "示例信号不足"
+unstructured_direction = "software"
+unstructured_signal_key = "software"
+unstructured_reason_code = "demo.unstructured"
+unstructured_reason_message = "示例文本未分段"
+[scores]
+H = 100
+M = 70
+boundary = 50
+L = 20
+excluded = 0
+[thresholds]
+jd_distinct_terms = 2
+jd_h_strong_min = 2
+core_h_min = 1
+core_hm_min = 1
+core_hm_ratio = 0.25
+[hard_exclude]
+title_terms = ["示例不纳入职位"]
+[[software_terms]]
+key = "software"
+terms = ["软件工程师", "后端开发"]
+strength = "strong"
+[[software_terms]]
+key = "database"
+terms = ["数据库"]
+strength = "strong"

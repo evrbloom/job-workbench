@@ -1,0 +1,9 @@
+line-length = 100
+target-version = "py311"
+extend-exclude = [".offline-runs"]
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = false

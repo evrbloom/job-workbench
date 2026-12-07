@@ -1,0 +1,50 @@
+[sites.boss]
+enabled = true
+protocol = "boss"
+[sites.boss.policies]
+flow = "boss"
+pace = "boss"
+jd = "boss"
+scope = "demo"
+lifecycle = "default"
+risk = "default"
+[sites.boss.cities.hangzhou]
+
+
+[sites.job51]
+enabled = false
+protocol = "job51"
+[sites.job51.policies]
+flow = "job51"
+pace = "job51"
+jd = "default"
+scope = "demo"
+lifecycle = "default"
+risk = "default"
+[sites.job51.cities]
+
+
+[sites.liepin]
+enabled = true
+protocol = "liepin"
+[sites.liepin.policies]
+flow = "liepin"
+pace = "liepin"
+jd = "liepin"
+scope = "demo"
+lifecycle = "default"
+risk = "default"
+[sites.liepin.cities.hangzhou]
+
+
+[sites.zhaopin]
+enabled = false
+protocol = "zhaopin"
+[sites.zhaopin.policies]
+flow = "disabled"
+pace = "zhaopin"
+jd = "default"
+scope = "demo"
+lifecycle = "default"
+risk = "default"
+[sites.zhaopin.cities]

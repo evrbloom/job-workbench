@@ -1,0 +1,181 @@
+[protocols.boss]
+verification_codes = [35, 36]
+search_response_paths = ["/wapi/zpgeek/search/joblist.json"]
+batch_size = 15
+search_cap = 300
+total_field_path = "zpData.resCount"
+domains = ["zhipin.com"]
+detail_path_pattern = "^/job_detail/([^/]+)\\.html$"
+query_param = "query"
+search_method = "POST"
+city_param = "city"
+pagination_params = ["page", "pageSize"]
+non_filter_params = []
+page_number_param = "page"
+page_index_base = 1
+absolute_platform_rank = false
+derive_rank_from_page = true
+completion_mode = "has_more"
+timezone = "Asia/Shanghai"
+sqlite_timezone_modifier = "+8 hours"
+detail_trigger_classification = "card_intent"
+search_base_url = "https://www.zhipin.com/web/geek/jobs"
+search_static_params = {}
+experience_param = "experience"
+experience_url_filter = true
+detail_queue_job_types = []
+detail_id_offset = 0
+login_expired_codes = [7]
+rate_limit_codes = [9, 37]
+forced_logout_codes = [32]
+
+[protocols.boss.city_codes]
+xian = "101110100"
+chengdu = "101270100"
+chongqing = "101040100"
+wuhan = "101200100"
+suzhou = "101190400"
+hangzhou = "101210100"
+
+[protocols.boss.known_benign_codes]
+"/wapi/zpitem/web/competitive/jobDetail.json" = [600053, 600054]
+
+[protocols.boss.observed_filters.experience]
+"经验不限" = "101"
+"应届生" = "102"
+"1年以内" = "103"
+"1-3年" = "104"
+"3-5年" = "105"
+"5-10年" = "106"
+"10年以上" = "107"
+"在校生" = "108"
+
+[protocols.job51]
+verification_codes = []
+search_response_paths = ["/api/job/search-pc"]
+batch_size = 20
+search_cap = 1000
+total_field_path = "resultbody.job.totalCount"
+domains = ["51job.com"]
+detail_path_pattern = "^/jobs/job-pcdetail/([^/?#]+)"
+query_param = "keyword"
+search_method = "GET"
+city_param = "jobArea"
+pagination_params = ["pageNum", "pageSize"]
+non_filter_params = []
+page_number_param = "pageNum"
+page_index_base = 1
+absolute_platform_rank = true
+derive_rank_from_page = true
+completion_mode = "rank_total"
+timezone = "Asia/Shanghai"
+sqlite_timezone_modifier = "+8 hours"
+detail_trigger_classification = "none"
+search_base_url = "https://we.51job.com/pc/search"
+search_static_params = { searchType = "2" }
+experience_param = "workYear"
+experience_url_filter = true
+detail_queue_job_types = []
+detail_id_offset = 0
+login_expired_codes = []
+rate_limit_codes = []
+forced_logout_codes = []
+known_benign_codes = {}
+
+[protocols.job51.city_codes]
+xian = "200200"
+
+[protocols.job51.observed_filters.experience]
+"无经验" = "01"
+"1-3年" = "02"
+"3-5年" = "03"
+"5-10年" = "04"
+"10年以上" = "05"
+
+[protocols.liepin]
+verification_codes = []
+search_response_paths = ["/api/com.liepin.searchfront4c.h5-search-job"]
+# Native pagination excludes the extra recommendation cards saved in full.
+native_page_size = 20
+request_city_params = ["dqs", "dq", "city"]
+# Only the current document bound by flowPageReady may supply a missing POST city.
+# This proves the requested search scope, never the location of every result item.
+city_evidence = "bound_page_url"
+request_defaults = { workYearCodes = ["0"], sortFlag = "0", salarylow = "0", salaryhigh = "999" }
+batch_size = 22
+search_cap = 800
+total_field_path = "data.totalcnt"
+domains = ["liepin.com"]
+detail_path_pattern = "^/(?:job|a)/([^/]+)\\.shtml$"
+query_param = "keyword"
+search_method = "GET"
+city_param = "dqs"
+pagination_params = ["curPage", "pageSize"]
+non_filter_params = ["sortFlag"]
+page_number_param = "curPage"
+page_index_base = 0
+absolute_platform_rank = false
+derive_rank_from_page = false
+completion_mode = "page_total"
+timezone = "Asia/Shanghai"
+sqlite_timezone_modifier = "+8 hours"
+detail_trigger_classification = "none"
+search_base_url = "https://m.liepin.com/zhaopin/"
+search_static_params = {}
+experience_param = "workYearCodes"
+experience_url_filter = false
+detail_queue_job_types = ["1", "2"]
+detail_id_offset = 1900000000
+login_expired_codes = []
+rate_limit_codes = []
+forced_logout_codes = []
+known_benign_codes = {}
+
+[protocols.liepin.city_codes]
+xian = "270020"
+chengdu = "280020"
+chongqing = "040"
+wuhan = "170020"
+suzhou = "060080"
+hangzhou = "070020"
+
+[protocols.liepin.observed_filters.experience]
+"1年以内" = "0-0"
+"1-3年" = "1-2"
+"3-5年" = "3-4"
+"5-10年" = "5-9"
+"10年以上" = "10-100"
+
+[protocols.zhaopin]
+verification_codes = []
+search_response_paths = []
+batch_size = 0
+search_cap = 0
+total_field_path = ""
+domains = ["zhaopin.com"]
+detail_path_pattern = ""
+query_param = "kw"
+search_method = "GET"
+city_param = "cityId"
+pagination_params = []
+non_filter_params = []
+page_number_param = ""
+page_index_base = 1
+absolute_platform_rank = false
+derive_rank_from_page = false
+completion_mode = "has_more"
+timezone = "Asia/Shanghai"
+sqlite_timezone_modifier = "+8 hours"
+detail_trigger_classification = "none"
+search_base_url = ""
+search_static_params = {}
+experience_param = ""
+experience_url_filter = false
+detail_queue_job_types = []
+detail_id_offset = 0
+login_expired_codes = []
+rate_limit_codes = []
+forced_logout_codes = []
+known_benign_codes = {}
+city_codes = {}
+observed_filters = {}

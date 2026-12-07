@@ -1,0 +1,182 @@
+version = 1
+
+# direction = "min" means configured values must be >= the effective boundary.
+# direction = "max" means configured values must be <= it. The immutable
+# baseline is the value approved when D-093 was adopted. A later relaxation is
+# appended as { approved = <new boundary>, decision = "D-0xx" }.
+
+[[guardrails]]
+path = "templates.pace.boss.listing_interval_min_seconds"
+direction = "min"
+baseline = 20
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.boss.term_switch_seconds"
+direction = "min"
+baseline = 90
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.boss.max_navigations_per_10min"
+direction = "max"
+baseline = 12
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.boss.action_min_interval_seconds"
+direction = "min"
+baseline = 20
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.boss.action_max_per_minute"
+direction = "max"
+baseline = 3
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.boss.action_max_per_hour"
+direction = "max"
+baseline = 150
+relaxations = []
+
+[[guardrails]]
+path = "templates.jd.boss.detail_hourly_cap"
+direction = "max"
+baseline = 40
+relaxations = [{ approved = 65, decision = "D-101" }]
+
+[[guardrails]]
+path = "templates.jd.boss.detail_daily_stages"
+aggregate = "max"
+direction = "max"
+baseline = 960
+relaxations = []
+
+[[guardrails]]
+path = "templates.jd.boss.detail_total_daily_cap"
+direction = "max"
+baseline = 1000
+relaxations = []
+
+[[guardrails]]
+path = "templates.jd.boss.detail_min_interval_seconds"
+direction = "min"
+baseline = 60
+relaxations = [{ approved = 55, decision = "D-101" }]
+
+[[guardrails]]
+path = "templates.jd.boss.detail_failure_cooldown_hours"
+direction = "min"
+baseline = 24
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.job51.listing_interval_min_seconds"
+direction = "min"
+baseline = 8
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.job51.term_switch_seconds"
+direction = "min"
+baseline = 60
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.job51.max_navigations_per_10min"
+direction = "max"
+baseline = 20
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.job51.action_min_interval_seconds"
+direction = "min"
+baseline = 6
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.job51.action_max_per_minute"
+direction = "max"
+baseline = 10
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.job51.action_max_per_hour"
+direction = "max"
+baseline = 360
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.liepin.listing_interval_min_seconds"
+direction = "min"
+baseline = 6
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.liepin.term_switch_seconds"
+direction = "min"
+baseline = 60
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.liepin.max_navigations_per_10min"
+direction = "max"
+baseline = 25
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.liepin.action_min_interval_seconds"
+direction = "min"
+baseline = 6
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.liepin.action_max_per_minute"
+direction = "max"
+baseline = 10
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.liepin.action_max_per_hour"
+direction = "max"
+baseline = 300
+relaxations = []
+
+[[guardrails]]
+path = "templates.jd.liepin.jd_rate_default_max"
+direction = "max"
+baseline = 60
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.zhaopin.listing_interval_min_seconds"
+direction = "min"
+baseline = 10
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.zhaopin.action_min_interval_seconds"
+direction = "min"
+baseline = 10
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.zhaopin.action_max_per_minute"
+direction = "max"
+baseline = 6
+relaxations = []
+
+[[guardrails]]
+path = "templates.pace.zhaopin.action_max_per_hour"
+direction = "max"
+baseline = 120
+relaxations = []
+
+# D-099: independent site-wide listing budget; zero is forbidden for BOSS.
+[[guardrails]]
+path = "templates.pace.boss.listing_daily_batch_cap"
+direction = "max"
+baseline = 600
+relaxations = []
