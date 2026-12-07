@@ -205,7 +205,7 @@ def upsert_jobs(session: Session, payloads: list[JobInput]) -> JobBatchResult:
         fingerprint = job_fingerprint(
             company=payload.company, title=payload.title, city=location.city
         )
-        captured_at = payload.captured_at.astimezone(UTC)
+        captured_at = _as_utc(payload.captured_at)
         raw_json = payload.model_dump(mode="json", by_alias=True)
         try:
             existing = _find_existing(
@@ -253,6 +253,20 @@ def upsert_jobs(session: Session, payloads: list[JobInput]) -> JobBatchResult:
             created += 1
             continue
 
+        existing_last_seen = (
+            _as_utc(existing.last_seen_at) if existing.last_seen_at is not None else None
+        )
+        if existing_last_seen is not None and captured_at < existing_last_seen:
+            # Late observations must not regress current entity facts or write misleading diffs.
+            existing.first_seen_at = (
+                min(_as_utc(existing.first_seen_at), captured_at)
+                if existing.first_seen_at is not None
+                else captured_at
+            )
+            existing.capture_count += 1
+            unchanged += 1
+            continue
+
         before_values = capture_job_values(existing)
         changed_fields: list[str] = []
         for field, value in _payload_values(payload, location).items():
@@ -273,7 +287,11 @@ def upsert_jobs(session: Session, payloads: list[JobInput]) -> JobBatchResult:
             changed_fields.append("fingerprint")
 
         existing.capture_count += 1
-        existing.last_seen_at = max(_as_utc(existing.last_seen_at), captured_at)
+        if existing.first_seen_at is None:
+            existing.first_seen_at = captured_at
+        existing.last_seen_at = (
+            max(existing_last_seen, captured_at) if existing_last_seen is not None else captured_at
+        )
         if apply_job_rules(existing):
             changed_fields.extend(["exclude_flags_json", "flag_evidence_json", "rule_version"])
         apply_match_score(existing)

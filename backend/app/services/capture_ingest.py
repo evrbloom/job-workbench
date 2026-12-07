@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
@@ -359,7 +359,20 @@ def _upsert_job(
         _upsert_relation(session, job, parsed.relation, observed_at)
         return job, True, False, job.detail_fetched_at is not None
 
+    observed_at = _as_utc(observed_at)
     had_detail = job.detail_fetched_at is not None
+    existing_last_seen = _as_utc(job.last_seen_at) if job.last_seen_at is not None else None
+    if not is_dom_detail and existing_last_seen is not None and observed_at < existing_last_seen:
+        job.first_seen_at = (
+            min(_as_utc(job.first_seen_at), observed_at)
+            if job.first_seen_at is not None
+            else observed_at
+        )
+        if not reparse:
+            job.capture_count += 1
+        _upsert_relation(session, job, parsed.relation, observed_at)
+        return job, False, False, False
+
     before_values = capture_job_values(job)
     if is_dom_detail:
         dom_detail_fields = {
@@ -564,37 +577,60 @@ def _within_login_expired_episode(session: Session, capture: CaptureInput) -> bo
     return restored is None
 
 
-def _record_item_failures(
+def _classify_apply_outcome(
+    parsed: ParsedCapture,
+    applied: ApplyResult,
+) -> tuple[Literal["parsed", "partial", "failed"], str | None]:
+    failure_details = [f"pos {failure.position}: parse_failed" for failure in parsed.failures]
+    failure_details.extend(
+        f"pos {position}: write_failed ({error.get('errorType', 'SQLAlchemyError')})"
+        for position, error in applied.write_failures
+    )
+    if not failure_details:
+        return "parsed", None
+    succeeded = sum(job_id is not None for job_id in applied.job_ids)
+    summary = "; ".join(failure_details)[:1000]
+    if succeeded > 0:
+        return "partial", summary
+    return "failed", summary
+
+
+def _record_raw_item_failures(
     session: Session,
     raw: RawResponse,
-    capture: CaptureInput,
     parsed: ParsedCapture,
     applied: ApplyResult | None = None,
     *,
+    source: str | None = None,
+    page_url: str | None = None,
+    occurred_at: datetime | None = None,
     run_id: int | None = None,
 ) -> None:
+    anomaly_source = source or raw.source
+    anomaly_url = page_url if page_url is not None else raw.page_url
+    anomaly_time = _as_utc(occurred_at or raw.received_at)
     for position, error in applied.write_failures if applied else []:
         session.add(
             CaptureAnomaly(
-                source=capture.source,
+                source=anomaly_source,
                 kind="item_write_failed",
                 run_id=run_id,
-                url=capture.page_url,
+                url=anomaly_url,
                 detail=json.dumps(
                     {"position": position, "rawResponseId": raw.id, "error": error},
                     ensure_ascii=False,
                     separators=(",", ":"),
                 ),
-                occurred_at=_as_utc(capture.received_at),
+                occurred_at=anomaly_time,
             )
         )
     for failure in parsed.failures:
         session.add(
             CaptureAnomaly(
-                source=capture.source,
+                source=anomaly_source,
                 kind="item_parse_failed",
                 run_id=run_id,
-                url=capture.page_url,
+                url=anomaly_url,
                 detail=json.dumps(
                     {
                         "position": failure.position,
@@ -604,14 +640,14 @@ def _record_item_failures(
                     ensure_ascii=False,
                     separators=(",", ":"),
                 ),
-                occurred_at=_as_utc(capture.received_at),
+                occurred_at=anomaly_time,
             )
         )
     for position, job in enumerate(parsed.jobs, start=1):
         for kind in job.anomalies:
             session.add(
                 CaptureAnomaly(
-                    source=capture.source,
+                    source=anomaly_source,
                     kind=kind,
                     run_id=run_id,
                     url=job.values.get("canonical_url"),
@@ -620,9 +656,30 @@ def _record_item_failures(
                         ensure_ascii=False,
                         separators=(",", ":"),
                     ),
-                    occurred_at=_as_utc(capture.received_at),
+                    occurred_at=anomaly_time,
                 )
             )
+
+
+def _record_item_failures(
+    session: Session,
+    raw: RawResponse,
+    capture: CaptureInput,
+    parsed: ParsedCapture,
+    applied: ApplyResult | None = None,
+    *,
+    run_id: int | None = None,
+) -> None:
+    _record_raw_item_failures(
+        session,
+        raw,
+        parsed,
+        applied,
+        source=capture.source,
+        page_url=capture.page_url,
+        occurred_at=capture.received_at,
+        run_id=run_id,
+    )
 
 
 def _record_detail_views(
@@ -905,14 +962,15 @@ def ingest_captures(session: Session, request: CaptureBatchRequest) -> CaptureBa
                     )
                     jobs_created += applied.created
                     jobs_updated += applied.updated
-                if parsed_capture.failures or applied.write_failures:
-                    raw.parse_status = "partial"
-                    partial += 1
-                    item_status = "partial"
-                else:
-                    raw.parse_status = "parsed"
+                item_status, parse_error = _classify_apply_outcome(parsed_capture, applied)
+                raw.parse_status = item_status
+                raw.parse_error = parse_error
+                if item_status == "parsed":
                     parsed_count += 1
-                    item_status = "parsed"
+                elif item_status == "partial":
+                    partial += 1
+                else:
+                    failed += 1
                 item_results.append(
                     CaptureItemResult(
                         page_load_id=capture.page_load_id,
@@ -982,16 +1040,21 @@ def reparse_raw_responses(
                 parsed = parse_capture(
                     source, raw.endpoint_key, decode_raw_body(raw), _as_utc(raw.received_at)
                 )
-                apply_parsed_capture(
+                applied = apply_parsed_capture(
                     session, source, parsed, _as_utc(raw.received_at), reparse=True
                 )
+                if parsed.failures or applied.write_failures:
+                    _record_raw_item_failures(session, raw, parsed, applied)
             raw.parser_version = parser_version(source)
-            raw.parse_status = "partial" if parsed.failures else "parsed"
-            raw.parse_error = None
-            if parsed.failures:
+            outcome_status, parse_error = _classify_apply_outcome(parsed, applied)
+            raw.parse_status = outcome_status
+            raw.parse_error = parse_error
+            if outcome_status == "parsed":
+                parsed_count += 1
+            elif outcome_status == "partial":
                 partial += 1
             else:
-                parsed_count += 1
+                failed += 1
         except Exception as error:  # noqa: BLE001 - batch reparse continues after a bad row
             raw.parser_version = parser_version(source)
             raw.parse_status = "failed"

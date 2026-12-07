@@ -13,10 +13,11 @@
 
 | 端点 | 方法 | 核心输入 / 参数 | 正常响应语义 | 拒绝 / 保护边界 |
 | --- | --- | --- | --- | --- |
-| `/api/jobs/batch` | `POST` | `JobBatchRequest`（`jobs: list[JobInput]`） | 按 `sourceJobId -> canonicalUrl -> fingerprint` 去重落库，返回 `received`/`created`/`updated`/`unchanged`/`total` | 同 `source` + 同规范 URL 命中另一非空稳定 ID 时抛 `JobIdentityConflict`，整批回滚并返回 `409 job_identity_conflict` |
-| `/api/captures` | `POST` | `CaptureBatchRequest`（含 `source`/`endpointKey`/`pageLoadId`/`seq`/`body` 等） | 压缩存储 `RawResponse`，逐条 `SAVEPOINT` 入库并推进搜索/JD 任务与风险状态，返回 `stored`/`duplicates`/`parsed`/`partial`/`failed` | 单条字段缺失或 SQLite 约束失败仅回滚该条 `SAVEPOINT`，批次回执标为 `partial` 与 `rank_gaps`；校验非法格式返回 `422` |
+| `/api/jobs/batch` | `POST` | `JobBatchRequest`（`jobs: list[JobInput]`） | 按 `sourceJobId -> canonicalUrl -> fingerprint` 去重落库，返回 `received`/`created`/`updated`/`unchanged`/`total`；迟到旧观察（`capturedAt < existing.last_seen_at`）不覆写核心事实、向前取 `min(first_seen_at)`、不写回退快照并计入 `unchanged` | 同 `source` + 同规范 URL 命中另一非空稳定 ID 时先于新鲜度判定抛 `JobIdentityConflict`，整批回滚并返回 `409 job_identity_conflict` |
+| `/api/captures` | `POST` | `CaptureBatchRequest`（含 `source`/`endpointKey`/`pageLoadId`/`seq`/`body` 等） | 压缩存储 `RawResponse`，逐条 `SAVEPOINT` 入库（非 DOM 摘要分支同样执行 `observed_at < last_seen_at` 新鲜度保护），并与 `reparse_raw_responses` 复用统一分类：全成功标 `parsed`、一好一坏标 `partial`、全坏（0 成功）标 `failed` | 单条字段缺失或 SQLite 约束失败仅回滚该条 `SAVEPOINT`，在 `raw.parse_error` 与 `capture_anomalies` 保留失败位置；校验非法格式返回 `422` |
 | `/api/dashboard/jobs` | `GET` | `view`（`plan` \| `all`）、`days`、`page`、`limit`、`q`、`source`、`priority`、`hasJd`、`outsourcing`、`location`、`experienceMin/Max`、`salaryMin/Max`、`band` | 默认 `view=plan` 仅返计划观察关联岗位，`view=all` 允许无观察合成岗位；返回含 `matchReasons` 与规则版本的列表 | 非法 `location` 返回 `422`；未知筛选值由 FastAPI 参数校验拒绝 |
-| `/api/dashboard/jobs.csv` | `GET` | 与 `/api/dashboard/jobs` 共享筛选条件（`limit=100_000`） | 返回 `text/csv; charset=utf-8`（带 `\ufeff` UTF-8 BOM）与 18 个中文列头 | 与 Dashboard 共用同一 SQL 查询；文本值前缀 `=`、`+`、`−`（`-`）、`@` 自动前置 `'` 防 Excel 公式注入 |
+| `/api/dashboard/jobs.csv` | `GET` | 与 `/api/dashboard/jobs` 共享筛选条件（单次上限 `100,000` 条） | 返回 `text/csv; charset=utf-8`（带 `\ufeff` UTF-8 BOM）与 18 个中文列头 | 同步内存构造，硬上限 `page=1, limit=100_000`（超出部分截断，不分页亦不做流式导出）；文本前缀 `=`/`+`/`-`/`@` 自动前置 `'` 防公式注入 |
+| `/api/flows/current` | `GET` | `source`（`SiteSource`） | 返回当前 Flow/Task 状态、风控锁、预算与 `selectionOptions`（`defaultCities` 动态读取 `ConfigBundle.site_scope(source)` 首选启用城市，不硬编码城市名） | 未知 `source` 返回 `422` |
 | `/api/flows/preview` | `POST` | `Selection`（`source`/`cities`/`directions`/`preset`） | 编译并估算计划根任务、去重后数量与预期条目 | 未知站点或未启用城市返回 `422` |
 | `/api/flows/start-intents` | `POST` | `StartRequest`（`source`/`requestId`/`executorOwnerId` 等） | 注册/复用单站点独占启动声明（`SiteExecutionClaim`） | 与既有运行冲突时返回 `409` |
 | `/api/flows/start` | `POST` | `StartRequest` | 创建 `FlowRun`（初始 `execution_epoch=1`）及 `list`/`jd` `TaskRun`；同 `requestId` + 同载荷幂等返回当前状态 | `automation_enabled=false` 返回 `409 automation disabled`；同 `requestId` 改换参数返回 `409 idempotency_mismatch` |
@@ -40,11 +41,13 @@ stateDiagram-v2
     Running_E3 --> Waiting_JD : "POST /api/captures -> list completed, currentTaskId=2 jd waiting (F07)"
 ```
 
-### 1.3 18 列 CSV 导出契约
+### 1.3 18 列 CSV 导出契约与导出上限
 
 `jobs_csv()`（见 [backend/app/services/dashboard.py](../backend/app/services/dashboard.py)）固定导出 UTF-8 BOM（`0xEF 0xBB 0xBF`）与以下 18 列：
 
 `站点`、`职位`、`公司`、`匹配档`、`方向`、`分数`、`薪资`、`城市`、`经验`、`计划词`、`层级`、`首次出现`、`最近出现`、`详情链接`、`岗位ID`、`分类规则版本`、`匹配规则版本`、`匹配解释`（JSON 数组）。
+
+- **同步内存导出上限**：[backend/app/api/dashboard.py](../backend/app/api/dashboard.py) 中 `GET /api/dashboard/jobs.csv` 以 `page=1, limit=100_000` 调用查询并在内存中同步拼装完整 CSV 文本后返回（单次上限 **100,000 条**）。超出 100,000 条的匹配记录会被直接截断且不提供分页游标或流式分块传输，适合个人工作台规模；若未来面向更大数据集，需改为流式 `StreamingResponse` 或分页导出。
 
 ---
 

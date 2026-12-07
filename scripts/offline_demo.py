@@ -81,6 +81,11 @@ def worker(scenario, utc, parent):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Print the full summary JSON (including per-case details) to stdout",
+    )
     parser.add_argument("--scenario", choices=SCENARIOS, help=argparse.SUPPRESS)
     parser.add_argument("--utc", help=argparse.SUPPRESS)
     parser.add_argument("--parent", type=Path, help=argparse.SUPPRESS)
@@ -152,8 +157,33 @@ def main():
         "fail": sum(r["summary"]["fail"] for r in receipts),
         "skip": sum(r["summary"]["skip"] for r in receipts),
     }
-    (suite / "summary.json").write_text(dump(result))
-    print(dump(result), end="")
+    summary_path = suite / "summary.json"
+    summary_path.write_text(dump(result))
+    if args.verbose:
+        print(dump(result), end="")
+    else:
+        compact = {
+            "task": result["task"],
+            "utc_baseline": result["utc_baseline"],
+            "run_directory": result["run_directory"],
+            "detail_summary_path": str(summary_path.relative_to(ROOT)),
+            "python": result["python"],
+            "packages": result["packages"],
+            "runs": [
+                {
+                    "scenario": r["scenario"],
+                    "exit_code": r["exit_code"],
+                    "pass": r["summary"]["pass"],
+                    "fail": r["summary"]["fail"],
+                    "skip": r["summary"]["skip"],
+                }
+                for r in receipts
+            ],
+            "pass": result["pass"],
+            "fail": result["fail"],
+            "skip": result["skip"],
+        }
+        print(dump(compact), end="")
     return int(any(r["exit_code"] != 0 or r["summary"]["fail"] for r in receipts))
 
 

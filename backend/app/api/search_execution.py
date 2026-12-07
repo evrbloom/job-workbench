@@ -74,7 +74,11 @@ def status(session: Session, source: str, flow: FlowRun | None = None) -> dict[s
     flow = flow or current_run(session, source)
     config = site_config(source)
     bundle = config_bundle()
-    cities = bundle.site_scope(source).cities
+    site_scope = bundle.site_scope(source)
+    cities = site_scope.cities
+    default_city = (
+        site_scope.primary_city if site_scope.primary_city in cities else next(iter(cities), None)
+    )
     profile = bundle.raw["profile.toml"]
     state = project_risk_state(session, source)
 
@@ -131,7 +135,7 @@ def status(session: Session, source: str, flow: FlowRun | None = None) -> dict[s
                     {"key": key, "label": profile["directions"][key]["label"]}
                     for key in profile["direction_order"]
                 ],
-                "defaultCities": ["xian"] if "xian" in cities else [],
+                "defaultCities": [default_city] if default_city else [],
                 "defaultDirections": profile["direction_order"],
             },
             "apiVersion": 2,

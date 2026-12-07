@@ -47,9 +47,9 @@ python -I -B scripts/offline_flow_demo.py
 
 | 场景组 | 夹具 / 用例路径 | 核心验证目标 | 实测结果摘要 |
 | --- | --- | --- | --- |
-| **隔离边界与配置基线（8 项）** | [tests/test_s1_synthetic.py](../tests/test_s1_synthetic.py) | 环境清洗、`ConfigBundle` / `guardrails.toml` 拒绝、27 步迁移、网络/文件/进程/DB 审计拦截 | `8 PASS / 0 FAIL / 0 SKIP` |
+| **隔离边界与配置基线（8 项）** | [tests/test_s1_synthetic.py](../tests/test_s1_synthetic.py) | 环境清洗、`ConfigBundle` / `guardrails.toml` 拒绝、27 步零预设数据迁移与 017 通用回填、网络/文件/进程/DB 审计拦截 | `8 PASS / 0 FAIL / 0 SKIP` |
 | **同库业务与异常防损（7 项 + 48 行矩阵）** | [tests/test_s2_synthetic.py](../tests/test_s2_synthetic.py) | 新建→重复→实质变更快照、18 列 BOM CSV 同库核对、48 组正反筛选矩阵、规则异常清空旧分、单条 `SAVEPOINT` 局部损坏隔离、CSV 公式前缀转义 | `7 PASS / 0 FAIL / 0 SKIP`（合计 `offline_demo.py` 为 `15 PASS`） |
-| **身份冲突回滚与重解析（14 项）** | [tests/worker_n1_cases.py](../tests/worker_n1_cases.py) | 稳定 ID / URL / 指纹去重、跨站点隔离、空 ID 补全、`409 job_identity_conflict` 整批回滚（真实 SQL 写入后 ROLLBACK）、重解析与 422/404 契约 | `14 PASS`（经 `pytest` 监督） |
+| **身份冲突回滚、重解析与加固回归（18 项）** | [tests/worker_n1_cases.py](../tests/worker_n1_cases.py) | 稳定 ID / URL / 指纹去重、`409 job_identity_conflict` 整批回滚、重解析与 422/404 契约、迟到旧观察新鲜度保护、严格千分位薪资解析、重解析写入失败分类留痕与动态默认城市 | `18 PASS`（经 `pytest` 监督） |
 | **监督协议校验单测（9 项）** | [tests/test_supervisor_protocol.py](../tests/test_supervisor_protocol.py) | 验证 `pytest_supervisor.validate_result` 对假阳性退出码、计数不一致、跳过的严格拦截 | `9 passed`（主进程零 `app` 导入） |
 | **Flow 防过期与混合作用域（32 项）** | [tests/worker_flow_cases.py](../tests/worker_flow_cases.py) | Flow 幂等与冲突（`F01–F02`）、pause/resume 递增 epoch 拒绝旧绑定/旧 attempt（`F03–F05`）、无证据拒绝（`F06`）、capture 推进至 `jd waiting`（`F07`）、默认关闭拒绝（`F08`）、配置装配拒绝（`A01–A21`）、投影与混合作用域只读查询（`P01`, `S01–S02`） | `32 PASS / 0 FAIL / 0 ERROR / 0 SKIP` |
 
@@ -61,13 +61,13 @@ python -I -B scripts/offline_flow_demo.py
 
 | 检查项 / 测试范围 | 执行命令 | 运行环境 | 实测日期 | 退出码 | 原生统计结果 |
 | --- | --- | --- | --- | ---: | --- |
-| Ruff Lint | `ruff check --no-cache .` | `ruff 0.16.4` / Python `3.13.7` (macOS arm64) | 2026-12-04 | `0` | `All checks passed!` |
-| Ruff Format | `ruff format --check --no-cache .` | `ruff 0.16.4` / Python `3.13.7` (macOS arm64) | 2026-12-04 | `0` | 全部 Python 文件格式一致 |
-| 根 `pytest` 套件 | `pytest -q` | `pytest 8.4.2` / Python `3.13.7` | 2026-12-04 | `0` | `29 passed`（0 failed / 0 error / 0 skipped） |
-| `backend/` `pytest` 套件 | `cd backend && pytest -q` | `pytest 8.4.2` / Python `3.13.7` | 2026-12-04 | `0` | `29 passed`（与根目录收集完全一致） |
-| 离线业务演示 | `python -I -B scripts/offline_demo.py` | Python `3.13.7` + 隔离 SQLite | 2026-12-04 | `0` | `15 PASS / 0 FAIL / 0 SKIP` |
-| 独立 Flow 演示 | `python -I -B scripts/offline_flow_demo.py` | Python `3.13.7` + 隔离 SQLite | 2026-12-04 | `0` | `32 PASS / 0 FAIL / 0 ERROR / 0 SKIP` |
-| 远端 `Offline CI` | [ci.yml](../.github/workflows/ci.yml) 全量步骤 | `ubuntu-latest` / Python `3.13` | 2026-12-04 | `0` | 远端 GitHub Actions `Offline CI`（`ci.yml`，`ubuntu-latest` / Python 3.13）已实跑通过（见 https://github.com/evrbloom/job-workbench/actions/workflows/ci.yml ） |
+| Ruff Lint | `ruff check --no-cache .` | `ruff 0.16.4` / Python `3.13.7` (macOS arm64) | 2026-12-07 | `0` | `All checks passed!` |
+| Ruff Format | `ruff format --check --no-cache .` | `ruff 0.16.4` / Python `3.13.7` (macOS arm64) | 2026-12-07 | `0` | 全部 Python 文件格式一致 |
+| 根 `pytest` 套件 | `pytest -q` | `pytest 8.4.2` / Python `3.13.7` | 2026-12-07 | `0` | `33 passed`（0 failed / 0 error / 0 skipped） |
+| `backend/` `pytest` 套件 | `cd backend && pytest -q` | `pytest 8.4.2` / Python `3.13.7` | 2026-12-07 | `0` | `33 passed`（与根目录收集完全一致） |
+| 离线业务演示 | `python -I -B scripts/offline_demo.py` | Python `3.13.7` + 隔离 SQLite | 2026-12-07 | `0` | `15 PASS / 0 FAIL / 0 SKIP` |
+| 独立 Flow 演示 | `python -I -B scripts/offline_flow_demo.py` | Python `3.13.7` + 隔离 SQLite | 2026-12-07 | `0` | `32 PASS / 0 FAIL / 0 ERROR / 0 SKIP` |
+| 远端 `Offline CI` | [ci.yml](../.github/workflows/ci.yml) 全量步骤 | `ubuntu-latest` / Python `3.13` | 2026-12-04 | `0` | 远端 GitHub Actions `Offline CI`（`ci.yml`，`ubuntu-latest` / Python 3.13）已实跑通过（见 https://github.com/evrbloom/job-workbench/actions/workflows/ci.yml ；本批提交推送后将自动触发最新 CI 运行） |
 
 ### 已知依赖警告原文留证
 
@@ -88,3 +88,195 @@ python -I -B scripts/offline_flow_demo.py
 2. **Chrome MV3 扩展与真实招聘站联调**：真实页面采集、扩展侧 Service Worker 唤醒恢复与站点风控联调属于私有工程范围。
 3. **外部网络服务与多进程并发**：本仓库不提供外部 `uvicorn` 监听启动入口，未对多线程/多进程高并发 SQLite 锁竞争进行压测。
 4. **独立 wheel 构建安装**：`backend/pyproject.toml` 未声明静态资源与配置目录的打包规则，请始终基于完整源码目录运行。
+
+---
+
+<a id="scenario-receipts"></a>
+## 6. 代表场景完整实测 JSON 回执
+
+> 以下 JSON 均来自本仓库离线合成数据与真实临时 SQLite 的实测输出（原位于首页 `README.md`，现迁至此处以保持首页首屏简洁）。
+
+### 6.1 场景 A：三步更新快照、规则解释与同库 CSV 回读
+
+```json
+{
+  "stable_job_id": 1,
+  "source_job_id": "synthetic-s2-main",
+  "first": {
+    "received": 1,
+    "created": 1,
+    "updated": 0,
+    "unchanged": 0,
+    "total": 1
+  },
+  "repeat": {
+    "received": 1,
+    "created": 0,
+    "updated": 0,
+    "unchanged": 1,
+    "total": 1
+  },
+  "updated": {
+    "received": 1,
+    "created": 0,
+    "updated": 1,
+    "unchanged": 0,
+    "total": 1
+  },
+  "changes": {
+    "fields": [
+      "salary_max",
+      "salary_min",
+      "salary_text"
+    ],
+    "old": {
+      "salary_max": 18.0,
+      "salary_min": 12.0,
+      "salary_text": "12-18K"
+    },
+    "new": {
+      "salary_max": 24.0,
+      "salary_min": 16.0,
+      "salary_text": "16-24K"
+    }
+  },
+  "final": {
+    "jobs": 1,
+    "snapshots": 2,
+    "observations": 0,
+    "captureCount": 3
+  }
+}
+```
+
+```json
+{
+  "rules": [
+    {
+      "code": "demo.title.software",
+      "message": "标题含示例软件信号",
+      "terms": [
+        "软件工程师"
+      ],
+      "field": "title",
+      "section": "title",
+      "paragraphIndex": null
+    }
+  ],
+  "csv_row_sample": {
+    "站点": "boss",
+    "职位": "软件工程师",
+    "公司": "云纸合成工坊main",
+    "匹配档": "H",
+    "方向": "软件",
+    "分数": "100",
+    "薪资": "16-24K",
+    "城市": "杭州",
+    "经验": "1-3年",
+    "计划词": "",
+    "层级": "",
+    "详情链接": "https://jobs.example/positions/synthetic-s2-main",
+    "岗位ID": "1",
+    "分类规则版本": "demo-s1-v1",
+    "匹配规则版本": "demo-s1-v1"
+  }
+}
+```
+
+### 6.2 场景 B：3 项局部损坏隔离与规则异常防损
+
+```json
+{
+  "api": {
+    "received": 1,
+    "stored": 1,
+    "duplicates": 0,
+    "parsed": 0,
+    "partial": 1,
+    "failed": 0,
+    "jobsCreated": 2,
+    "jobsUpdated": 0
+  },
+  "valid_ranks": [
+    1,
+    3
+  ],
+  "valid_positions": [
+    1,
+    3
+  ],
+  "errors": [
+    {
+      "position": 2,
+      "rawResponseId": 1,
+      "reason": "ValueError: missing required BOSS field: encryptJobId"
+    }
+  ],
+  "raw_status": "partial",
+  "run_status": "partial",
+  "stop_reason": "rank_gaps",
+  "batch_item_count": 3,
+  "unique_jobs": 2
+}
+```
+
+```json
+{
+  "injected_at": "score_job only; real batch/service/persistence path",
+  "total": 2,
+  "retained_old_score": false,
+  "error_events": [
+    "match_score.failed",
+    "match_score.failed"
+  ],
+  "updated_existing_job_match": {
+    "id": 1,
+    "salaryText": "18-26K",
+    "matchBand": null,
+    "matchDirection": null,
+    "matchScore": null,
+    "matchReasons": null,
+    "matchRuleVersion": null
+  }
+}
+```
+
+### 6.3 场景 C：Flow 防过期栅栏与 Capture 推进
+
+```json
+{
+  "F02_idempotency_mismatch": {
+    "http_status": 409,
+    "response": {
+      "detail": "idempotency_mismatch"
+    },
+    "tables_equal_before_after": true
+  },
+  "F03_F04_stale_binding": {
+    "http_status": 409,
+    "response": {
+      "detail": "stale execution binding"
+    },
+    "old_epoch": 1,
+    "current_epoch": 3,
+    "tables_equal_before_after": true
+  },
+  "F05_stale_attempt": {
+    "http_status": 409,
+    "response": {
+      "detail": "stale task attempt"
+    },
+    "tables_equal_before_after": true
+  },
+  "F07_capture_advance": {
+    "final_flow_status": "waiting",
+    "list_task": {
+      "status": "completed",
+      "coverage": "complete"
+    },
+    "jd_task": {
+      "status": "waiting"
+    }
+  }
+}
+```

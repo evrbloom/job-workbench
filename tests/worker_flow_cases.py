@@ -97,6 +97,7 @@ def task_of(status, kind="list"):
 def start(client, factory, ctx, default=False):
     current = api(client, ctx, "GET", "/api/flows/current?source=boss")
     assert current["flow"] is None and current["automationEnabled"] is not default
+    assert current["selectionOptions"]["defaultCities"] == ["hangzhou"]
     assert current["confirmationRequired"] is False
     assert current["listingLockedUntil"] is None and current["detailLockedUntil"] is None
     assert current["listingBudget"]["used"] == 0 and current["listingBudget"]["exhausted"] is False

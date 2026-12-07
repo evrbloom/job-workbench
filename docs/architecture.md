@@ -14,44 +14,45 @@
 
 ---
 
-## 2. 核心执行与局部损坏隔离流程
+## 2. 双入口事务语义与局部损坏隔离流程
+
+公开入库链路明确拆分为两条独立事务路径，绝不混淆「整批原子拒绝」与「单条局部容错」：
+
+- **分支 A（`POST /api/jobs/batch` — 结构化批次入库）**：单事务内按 `source_job_id -> canonical_url -> fingerprint` 去重；若命中不同非空稳定 ID 冲突，立即 `session.rollback()` 整批回滚并返回 HTTP `409 job_identity_conflict`；若 `capturedAt < existing.last_seen_at`（迟到旧观察），保持实体核心事实不回退、向前修正 `first_seen_at` 并计入 `unchanged`。
+- **分支 B（`POST /api/captures` 与 `reparse_raw_responses` — 平台原始响应摄取与重解析）**：先压缩留存 `RawResponse`，随后在 `apply_parsed_capture` 中为每条岗位开启独立 `session.begin_nested()`（SQLite `SAVEPOINT`）；单条解析或数据库写入失败仅回滚该条并记录位置诊断，由共享分类器 `_classify_apply_outcome` 统一判定 `parsed`（全成功）、`partial`（一好一坏）或 `failed`（全坏）。
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant Client as "Offline TestClient"
-    participant API as "FastAPI (/api/captures & /api/jobs/batch)"
-    participant Dedup as "Dedup & Identity Conflict Guard"
+    participant API as "FastAPI (POST /api/captures)"
     participant Rule as "Explainable TOML Rule Engine"
     participant DB as "Real Temp SQLite"
 
-    Client->>API: "Submit 3-item capture batch (item #2 malformed)"
+    Client->>API: "Submit 3-item capture batch (item #2 malformed or write fails)"
+    API->>DB: "Persist gzipped RawResponse"
     loop "For each parsed item (1..3)"
         API->>DB: "BEGIN SAVEPOINT (session.begin_nested)"
-        alt "Item #2 missing required field or DB constraint error"
+        alt "Item #2 missing required field or SQLAlchemyError"
             API->>DB: "ROLLBACK TO SAVEPOINT (item #2 only)"
-            Note over API: "Record position=2 & sanitized error; batch marked partial / rank_gaps"
+            Note over API: "Record position=2 & sanitized error in CaptureAnomaly & parse_error"
         else "Valid item (#1, #3)"
-            API->>Dedup: "Resolve source_job_id -> canonical_url -> fingerprint"
-            alt "Same source+URL conflicts with another explicit stable ID"
-                Dedup->>DB: "Full batch rollback -> HTTP 409 job_identity_conflict"
-            else "Matched or new entity"
-                API->>Rule: "apply_match_score() via ConfigBundle"
-                alt "Rule config/scoring throws exception"
-                    Note over Rule: "Clear match fields to null (never keep stale score) & log match_score.failed"
-                else "Rule succeeds"
-                    Note over Rule: "Attach band, score, rule_version & field-level MatchReason"
-                end
-                API->>DB: "Commit item SAVEPOINT (preserve ranks [1, 3] & snapshot diff)"
+            Note over API: "Freshness guard skips stale summary overwrite when observed_at < last_seen_at"
+            API->>Rule: "apply_match_score() via ConfigBundle"
+            alt "Rule config/scoring throws exception"
+                Note over Rule: "Clear match fields to null (never keep stale score) & log match_score.failed"
+            else "Rule succeeds"
+                Note over Rule: "Attach band, score, rule_version & field-level MatchReason"
             end
+            API->>DB: "Release item SAVEPOINT (preserve ranks [1, 3] & snapshot diff)"
         end
     end
-    API-->>Client: "Return partial summary (jobsCreated=2, valid_ranks=[1, 3])"
+    API-->>Client: "Classify outcome: partial (succeeded > 0) or failed (succeeded == 0)"
 ```
 
 ### 关键不变量（Invariants）
-1. **稳定身份冲突绝不静默归并**：在 `POST /api/jobs/batch` 中，只要同一 `source` 下规范 URL 命中了具有不同非空 `sourceJobId` 的既有岗位，即抛出 `JobIdentityConflict` 并执行整批 `session.rollback()`，此前已 flush 的 `INSERT`/`UPDATE` 全部撤销（见 [backend/app/services/job_service.py](../backend/app/services/job_service.py)）。
-2. **局部写入隔离与汇总页不擦除详情**：在 `apply_parsed_capture` 中每条记录独占一个 `session.begin_nested()` `SAVEPOINT`，单条失败不连累同页有效岗位；且 `_payload_values` 过滤空值字段，确保列表摘要页绝不覆盖已有 JD 详情（见 [backend/app/services/capture_ingest.py](../backend/app/services/capture_ingest.py)）。
+1. **稳定身份冲突整批回滚 & 迟到观察不回退**：在 `POST /api/jobs/batch` 中，只要同一 `source` 下规范 URL 命中具有不同非空 `sourceJobId` 的既有岗位，即抛出 `JobIdentityConflict` 并执行整批 `session.rollback()`；新鲜度判断严格排在身份冲突校验之后，迟到旧观察（`capturedAt < last_seen_at`）绝不覆写实体核心事实或生成倒挂快照（见 [backend/app/services/job_service.py](../backend/app/services/job_service.py)）。
+2. **局部写入隔离、重解析口径统一与汇总页不擦除详情**：在 `apply_parsed_capture` 中每条记录独占一个 `session.begin_nested()` `SAVEPOINT`，单条失败不连累同页有效岗位；首次摄取与 `reparse_raw_responses` 复用同一 `_classify_apply_outcome` 分类器，区分 `partial`（一好一坏）与 `failed`（全坏）并保留失败位置；`_payload_values` 过滤空值字段，确保列表摘要页绝不覆盖已有 JD 详情（见 [backend/app/services/capture_ingest.py](../backend/app/services/capture_ingest.py)）。
 3. **规则故障零脏分残留**：`apply_match_score` 捕获任何规则或配置异常后主动写入 `_empty_values()`（全 `null`），而非保留已过时的历史档位（见 [backend/app/services/match_score.py](../backend/app/services/match_score.py)）。
 
 ---
